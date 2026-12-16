@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Автономный демонстрационный хост компонента ProjectXML.App.
+       В состав CheckControl этот проект не входит: он нужен только для отдельного запуска и проверки. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>ProjectXML.Host</RootNamespace>
+    <AssemblyName>ProjectXML</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ProjectXML.App\ProjectXML.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Samples\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

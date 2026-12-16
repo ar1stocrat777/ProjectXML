@@ -1,0 +1,6 @@
+<Application x:Class="ProjectXML.Host.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+    <!-- Ресурсы компонента подключаются внутри ProjectXMLView, а не на уровне приложения. -->
+</Application>

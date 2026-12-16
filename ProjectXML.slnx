@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FiscalImport.App/ProjectXML.App.csproj" />
+    <Project Path="src/FiscalImport.Core/ProjectXML.Core.csproj" />
+    <Project Path="src/FiscalImport.Host/ProjectXML.Host.csproj" />
+  </Folder>
+</Solution>

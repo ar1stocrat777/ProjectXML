@@ -1,0 +1,701 @@
+<UserControl x:Class="ProjectXML.App.Views.ProjectXMLView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:ProjectXML.App.ViewModels"
+        xmlns:infra="clr-namespace:ProjectXML.App.Infrastructure"
+        Language="ru-RU"
+        Foreground="#0F172A"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        AllowDrop="True"
+        DragOver="View_DragOver"
+        Drop="View_Drop">
+
+    <UserControl.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
+        <KeyBinding Key="O" Modifiers="Control" Command="{Binding ImportFileCommand}"/>
+    </UserControl.InputBindings>
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Относительный путь: ресурсы остаются локальными для компонента
+                     и работают независимо от имени сборки, в которую он будет встроен. -->
+                <ResourceDictionary Source="../Themes/Styles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+            <infra:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVisibility"/>
+            <infra:StringToVisibilityConverter x:Key="StringToVisibility"/>
+            <infra:PackageStatusToBrushConverter x:Key="PackageStatusBrush"/>
+            <infra:ValidationStatusToBrushConverter x:Key="ValidationStatusBrush"/>
+
+            <Style x:Key="RightText" TargetType="TextBlock">
+                <Setter Property="TextAlignment" Value="Right"/>
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            </Style>
+            <Style x:Key="CenterText" TargetType="TextBlock">
+                <Setter Property="TextAlignment" Value="Center"/>
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            </Style>
+            <Style x:Key="MutedText" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            </Style>
+            <Style x:Key="ValueCellText" TargetType="TextBlock">
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                <Setter Property="ToolTip" Value="{Binding FieldValue}"/>
+            </Style>
+            <Style x:Key="BuyerCellText" TargetType="TextBlock">
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                <Setter Property="ToolTip" Value="{Binding TaxpayerName}"/>
+            </Style>
+            <Style x:Key="EmptyTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="16"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+                <Setter Property="HorizontalAlignment" Value="Center"/>
+                <Setter Property="Margin" Value="0,10,0,4"/>
+            </Style>
+            <Style x:Key="EmptyHint" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12.5"/>
+                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                <Setter Property="HorizontalAlignment" Value="Center"/>
+                <Setter Property="TextAlignment" Value="Center"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="EmptyIcon" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+                <Setter Property="FontSize" Value="34"/>
+                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
+                <Setter Property="HorizontalAlignment" Value="Center"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Background="{StaticResource AppBackgroundBrush}" Margin="20,16,20,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===== Шапка ===== -->
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Width="46" Height="46" CornerRadius="12" Background="{StaticResource PrimaryBrush}">
+                <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="White"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+
+            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Реестр фискальных чеков" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                <TextBlock Text="Импорт выгрузок ОФД (CSV, XML)  →  пакеты  →  чеки  →  исходные реквизиты"
+                           FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource PrimaryButton}" Command="{Binding ImportFileCommand}"
+                        ToolTip="Выбрать CSV/XML файлы (Ctrl+O). Файлы также можно перетащить в окно.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
+                        <TextBlock Text="Импортировать файл" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddDemoCommand}" Margin="8,0,0,0"
+                        Content="Демо-данные" ToolTip="Сформировать и импортировать ещё два демонстрационных пакета (CSV и XML)"/>
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Margin="8,0,0,0"
+                        Content="Обновить" ToolTip="Перечитать данные из БД (F5)"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== Сводка ===== -->
+        <UniformGrid Grid.Row="1" Columns="5" Margin="0,0,-10,14">
+            <Border Style="{StaticResource StatCard}">
+                <StackPanel>
+                    <TextBlock Text="Пакетов импорта" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBlock Text="{Binding PackagesCount}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatCard}">
+                <StackPanel>
+                    <TextBlock Text="Чеков" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBlock Text="{Binding TotalReceiptsCount}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatCard}">
+                <StackPanel>
+                    <TextBlock Text="Исходных реквизитов" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBlock Text="{Binding TotalRequisitesCount}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatCard}">
+                <StackPanel>
+                    <TextBlock Text="Сумма чеков" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBlock Text="{Binding TotalSumText}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatCard}">
+                <StackPanel>
+                    <TextBlock Text="Чеков с замечаниями" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBlock Text="{Binding WarningsCount}" FontSize="20" FontWeight="SemiBold" Foreground="#B45309" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- ===== Вкладки ===== -->
+        <TabControl x:Name="MainTabs" Grid.Row="2" Style="{StaticResource ModernTabControl}">
+
+            <!-- ============ ПАКЕТЫ ИМПОРТА ============ -->
+            <TabItem Header="Пакеты импорта" Tag="&#xE8B7;">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="330"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.Column="0">
+                        <Border Style="{StaticResource CardBorder}" Padding="0">
+                            <DataGrid x:Name="PackagesGrid"
+                                      Style="{StaticResource AppDataGrid}"
+                                      ItemsSource="{Binding Packages}"
+                                      SelectedItem="{Binding SelectedPackage, Mode=TwoWay}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="№" Binding="{Binding Id}" Width="42" ElementStyle="{StaticResource CenterText}"/>
+                                    <DataGridTextColumn Header="Файл" Binding="{Binding FileName}" Width="*" MinWidth="150">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                <Setter Property="ToolTip" Value="{Binding FileName}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="Формат" Binding="{Binding FormatText}" Width="62" ElementStyle="{StaticResource CenterText}"/>
+                                    <DataGridTextColumn Header="Источник" Binding="{Binding SourceName}" Width="116"/>
+                                    <DataGridTextColumn Header="Период чеков" Binding="{Binding PeriodText}" Width="170"/>
+                                    <DataGridTextColumn Header="Принято" Binding="{Binding RecordsText}" Width="84" ElementStyle="{StaticResource CenterText}"
+                                                        ToolTipService.ToolTip="Принято чеков / всего записей в файле"/>
+                                    <DataGridTextColumn Header="Отклонено" Binding="{Binding RejectedText}" Width="84" ElementStyle="{StaticResource CenterText}"/>
+                                    <DataGridTemplateColumn Header="Статус" Width="172" SortMemberPath="Status">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="10" Padding="9,3" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                        Background="{Binding Status, Converter={StaticResource PackageStatusBrush}, ConverterParameter=bg}">
+                                                    <TextBlock Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{Binding Status, Converter={StaticResource PackageStatusBrush}, ConverterParameter=fg}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Размер" Binding="{Binding SizeText}" Width="72" ElementStyle="{StaticResource RightText}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+
+                        <Border Background="#FAFBFD" CornerRadius="12" IsHitTestVisible="False"
+                                Visibility="{Binding IsPackagesEmpty, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE8B7;" Style="{StaticResource EmptyIcon}"/>
+                                <TextBlock Text="Пакетов пока нет" Style="{StaticResource EmptyTitle}"/>
+                                <TextBlock Text="Нажмите «Импортировать файл» или перетащите CSV/XML в окно приложения." Style="{StaticResource EmptyHint}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Панель свойств пакета -->
+                    <Border Grid.Column="1" Style="{StaticResource CardBorder}" Padding="0" Margin="14,0,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Padding="16,14" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
+                                <StackPanel>
+                                    <TextBlock Text="Пакет импорта" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding SelectedPackage.FileName}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}"
+                                               Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16,12">
+                                <StackPanel>
+                                    <TextBlock Text="Выберите пакет в таблице, чтобы увидеть его свойства, ошибки разбора и действия."
+                                               TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"
+                                               Visibility="{Binding HasSelectedPackage, Converter={StaticResource InverseBoolToVisibility}}"/>
+
+                                    <StackPanel Visibility="{Binding HasSelectedPackage, Converter={StaticResource BoolToVisibility}}">
+                                        <Border CornerRadius="10" Padding="10,4" HorizontalAlignment="Left"
+                                                Background="{Binding SelectedPackage.Status, Converter={StaticResource PackageStatusBrush}, ConverterParameter=bg}">
+                                            <TextBlock Text="{Binding SelectedPackage.StatusText}" FontSize="12.5" FontWeight="SemiBold"
+                                                       Foreground="{Binding SelectedPackage.Status, Converter={StaticResource PackageStatusBrush}, ConverterParameter=fg}"/>
+                                        </Border>
+
+                                        <Grid Margin="0,12,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="112"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Формат" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SelectedPackage.FormatText}" Style="{StaticResource FieldValue}"/>
+
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Размер файла" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedPackage.SizeText}" Style="{StaticResource FieldValue}"/>
+
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Источник" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedPackage.SourceName}" Style="{StaticResource FieldValue}"/>
+
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Период чеков" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedPackage.PeriodText}" Style="{StaticResource FieldValue}"/>
+
+                                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Импортирован" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedPackage.ImportedAtText}" Style="{StaticResource FieldValue}"/>
+
+                                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Записей в файле" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SelectedPackage.TotalRecords}" Style="{StaticResource FieldValue}"/>
+
+                                            <TextBlock Grid.Row="6" Grid.Column="0" Text="Принято чеков" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SelectedPackage.ImportedRecords}" Style="{StaticResource FieldValue}"/>
+
+                                            <TextBlock Grid.Row="7" Grid.Column="0" Text="Отклонено" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SelectedPackage.RejectedRecords}" Style="{StaticResource FieldValue}"/>
+
+                                            <TextBlock Grid.Row="8" Grid.Column="0" Text="SHA-256" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding SelectedPackage.ShortHash}" Style="{StaticResource FieldValue}"
+                                                       FontFamily="Consolas" FontSize="12" ToolTip="{Binding SelectedPackage.FileHash}"/>
+                                        </Grid>
+
+                                        <StackPanel Margin="0,14,0,0" Visibility="{Binding SelectedPackage.ErrorMessage, Converter={StaticResource StringToVisibility}}">
+                                            <TextBlock Text="Ошибки разбора" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}"/>
+                                            <Border Background="{StaticResource DangerSoftBrush}" BorderBrush="{StaticResource DangerBorderBrush}"
+                                                    BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,5,0,0">
+                                                <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto">
+                                                    <TextBlock Text="{Binding SelectedPackage.ErrorMessage}" FontSize="12" Foreground="#7F1D1D"
+                                                               TextWrapping="Wrap" FontFamily="Consolas"/>
+                                                </ScrollViewer>
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <Border Grid.Row="2" Padding="16,12" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0"
+                                    Visibility="{Binding HasSelectedPackage, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel>
+                                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding ShowPackageReceiptsCommand}" Content="Показать чеки пакета"/>
+                                    <Button Style="{StaticResource DangerButton}" Command="{Binding DeletePackageCommand}" Content="Удалить пакет" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ ЧЕКИ ============ -->
+            <TabItem Header="Чеки" Tag="&#xE8A5;">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Фильтры -->
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="12" Margin="0,0,0,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="270" Margin="0,0,10,0">
+                                    <TextBox x:Name="ReceiptSearchBox" Style="{StaticResource InputTextBox}"
+                                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="Поиск: ФД, ФН, ИНН, ККТ, покупатель…" Margin="12,0,0,0" VerticalAlignment="Center"
+                                               Foreground="{StaticResource TextMutedBrush}" FontSize="12.5" IsHitTestVisible="False">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=ReceiptSearchBox}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Пакет:" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,6,0"/>
+                                    <ComboBox Width="220" Style="{StaticResource InputComboBox}"
+                                              ItemsSource="{Binding PackageFilters}" DisplayMemberPath="Title"
+                                              SelectedItem="{Binding SelectedPackageFilter, Mode=TwoWay}"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,6,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Период:" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,6,0"/>
+                                    <DatePicker Width="122" Style="{StaticResource InputDatePicker}"
+                                                SelectedDate="{Binding DateFrom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="—" VerticalAlignment="Center" Margin="6,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                    <DatePicker Width="122" Style="{StaticResource InputDatePicker}"
+                                                SelectedDate="{Binding DateTo, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <TextBlock Text="{Binding ReceiptsSummary}" VerticalAlignment="Center" FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource GhostButton}" Command="{Binding ClearFiltersCommand}" Content="Сбросить"
+                                        FontSize="12.5" Padding="10,6" ToolTip="Сбросить поиск, пакет и период"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Таблица чеков -->
+                    <Grid Grid.Row="1">
+                        <Border Style="{StaticResource CardBorder}" Padding="0">
+                            <DataGrid x:Name="ReceiptsGrid"
+                                      Style="{StaticResource AppDataGrid}"
+                                      ItemsSource="{Binding ReceiptsView}"
+                                      SelectedItem="{Binding SelectedReceipt, Mode=TwoWay}"
+                                      MouseDoubleClick="ReceiptsGrid_MouseDoubleClick">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Дата расчёта" Binding="{Binding SettlementDateText}" Width="132" SortMemberPath="SettlementDate"/>
+                                    <DataGridTextColumn Header="ФД" Binding="{Binding FiscalDocumentNumber}" Width="62" ElementStyle="{StaticResource RightText}"/>
+                                    <DataGridTextColumn Header="ФПД" Binding="{Binding FiscalSign}" Width="102"/>
+                                    <DataGridTextColumn Header="ФН" Binding="{Binding FiscalDriveNumber}" Width="144"/>
+                                    <DataGridTextColumn Header="Рег. № ККТ" Binding="{Binding RegistrationNumber}" Width="144"/>
+                                    <DataGridTextColumn Header="ИНН" Binding="{Binding TaxpayerInn}" Width="110"/>
+                                    <DataGridTextColumn Header="Налогоплательщик" Binding="{Binding TaxpayerName}" Width="*" MinWidth="150" ElementStyle="{StaticResource BuyerCellText}"/>
+                                    <DataGridTextColumn Header="Операция" Binding="{Binding OperationText}" Width="126"/>
+                                    <DataGridTextColumn Header="Сумма, ₽" Binding="{Binding TotalSum, StringFormat={}{0:N2}}" Width="98" ElementStyle="{StaticResource RightText}"/>
+                                    <DataGridTextColumn Header="НДС, ₽" Binding="{Binding VatSum, StringFormat={}{0:N2}}" Width="86" ElementStyle="{StaticResource RightText}"/>
+                                    <DataGridTextColumn Header="Оплата" Binding="{Binding PaymentText}" Width="110" SortMemberPath="PaymentType"/>
+                                    <DataGridTextColumn Header="СНО" Binding="{Binding TaxationSystem}" Width="110"/>
+                                    <DataGridTextColumn Header="Ставка НДС" Binding="{Binding VatRate}" Width="90"/>
+                                    <DataGridTemplateColumn Header="Проверка" Width="140" SortMemberPath="ValidationStatus">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="10" Padding="9,3" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                        Background="{Binding ValidationStatus, Converter={StaticResource ValidationStatusBrush}, ConverterParameter=bg}"
+                                                        ToolTip="{Binding ValidationMessage}">
+                                                    <TextBlock Text="{Binding ValidationText}" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{Binding ValidationStatus, Converter={StaticResource ValidationStatusBrush}, ConverterParameter=fg}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Пакет" Width="72" SortMemberPath="ImportPackageId">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding ImportPackageId, StringFormat=№{0}}" Foreground="{StaticResource TextSecondaryBrush}"
+                                                           ToolTip="{Binding PackageName}" ToolTipService.InitialShowDelay="300"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+
+                        <Border Background="#FAFBFD" CornerRadius="12" IsHitTestVisible="False"
+                                Visibility="{Binding IsReceiptsEmpty, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE8A5;" Style="{StaticResource EmptyIcon}"/>
+                                <TextBlock Text="Чеки не найдены" Style="{StaticResource EmptyTitle}"/>
+                                <TextBlock Text="Измените условия фильтра или импортируйте файл с выгрузкой чеков." Style="{StaticResource EmptyHint}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Выбранный чек -->
+                    <Border Grid.Row="2" Style="{StaticResource CardBorder}" Padding="14,10" Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"
+                                       Text="Выберите чек в таблице (двойной клик — сразу перейти к исходным реквизитам)."
+                                       Visibility="{Binding HasSelectedReceipt, Converter={StaticResource InverseBoolToVisibility}}"/>
+
+                            <StackPanel Grid.Column="0" Visibility="{Binding HasSelectedReceipt, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}">
+                                    <Run Text="{Binding SelectedReceipt.ReceiptTitle, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding SelectedReceipt.TotalSumText, Mode=OneWay}"/>
+                                </TextBlock>
+                                <TextBlock FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap">
+                                    <Run Text="Покупатель: "/><Run Text="{Binding SelectedReceipt.TaxpayerName, Mode=OneWay, TargetNullValue=не указан}"/><Run Text="  ·  ИНН "/><Run Text="{Binding SelectedReceipt.TaxpayerInn, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding SelectedReceipt.OperationText, Mode=OneWay}"/><Run Text="  ·  пакет «"/><Run Text="{Binding SelectedReceipt.PackageName, Mode=OneWay}"/><Run Text="»"/>
+                                </TextBlock>
+                                <TextBlock FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap"
+                                           Text="{Binding SelectedReceipt.DetailsText}"/>
+                                <TextBlock FontSize="12" Foreground="#B45309" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Text="{Binding SelectedReceipt.ValidationMessage}"
+                                           Visibility="{Binding SelectedReceipt.ValidationMessage, Converter={StaticResource StringToVisibility}}"/>
+                            </StackPanel>
+
+                            <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Command="{Binding OpenRequisitesCommand}"
+                                    VerticalAlignment="Center" Margin="14,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Исходные реквизиты"/>
+                                    <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="8,1,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ ИСХОДНЫЕ РЕКВИЗИТЫ ============ -->
+            <TabItem Header="Исходные реквизиты" Tag="&#xE71D;">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="14" Margin="0,0,0,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource PrimarySoftBrush}">
+                                <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource PrimaryBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                                <TextBlock Text="Исходные реквизиты чека" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding RequisitesHeader}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}"
+                                           Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding RequisitesHeader}"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                                        Visibility="{Binding HasSelectedReceipt, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding RequisitesCountText}" VerticalAlignment="Center" FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,10,0"/>
+                                <Grid Width="220">
+                                    <TextBox x:Name="RequisiteSearchBox" Style="{StaticResource InputTextBox}"
+                                             Text="{Binding RequisiteSearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="Фильтр по полю или значению" Margin="12,0,0,0" VerticalAlignment="Center"
+                                               Foreground="{StaticResource TextMutedBrush}" FontSize="12.5" IsHitTestVisible="False">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=RequisiteSearchBox}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="1">
+                        <Border Style="{StaticResource CardBorder}" Padding="0">
+                            <DataGrid Style="{StaticResource AppDataGrid}" ItemsSource="{Binding Requisites}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="№" Binding="{Binding OrdinalPosition}" Width="50" ElementStyle="{StaticResource CenterText}"/>
+                                    <DataGridTextColumn Header="Исходное поле" Binding="{Binding FieldName}" Width="230" FontFamily="Consolas" FontSize="12.5"/>
+                                    <DataGridTextColumn Header="Значение в файле" Binding="{Binding FieldValue}" Width="*" MinWidth="200" ElementStyle="{StaticResource ValueCellText}"/>
+                                    <DataGridTextColumn Header="Тип" Binding="{Binding DataTypeText}" Width="82" ElementStyle="{StaticResource CenterText}"/>
+                                    <DataGridTextColumn Header="Строка" Binding="{Binding SourceLine}" Width="70" ElementStyle="{StaticResource CenterText}"/>
+                                    <DataGridTextColumn Header="Ключ" Binding="{Binding IsKeyText}" Width="70" ElementStyle="{StaticResource CenterText}"/>
+                                    <DataGridTextColumn Header="Комментарий" Binding="{Binding Comment}" Width="240" ElementStyle="{StaticResource MutedText}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+
+                        <Border Background="#FAFBFD" CornerRadius="12" IsHitTestVisible="False"
+                                Visibility="{Binding IsRequisitesEmpty, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
+                                <TextBlock Text="&#xE71D;" Style="{StaticResource EmptyIcon}"/>
+                                <TextBlock Text="Нет исходных реквизитов для отображения" Style="{StaticResource EmptyTitle}"/>
+                                <TextBlock Text="Выберите чек на вкладке «Чеки». Если чек уже выбран — измените фильтр по полю или значению." Style="{StaticResource EmptyHint}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ СХЕМА ДАННЫХ ============ -->
+            <TabItem Header="Схема данных" Tag="&#xE8A9;">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="440"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Дерево метаданных EF Core -->
+                    <Border Grid.Column="0" Style="{StaticResource CardBorder}" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Margin="4,2,0,8">
+                                <TextBlock Text="Таблицы и связи" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="Построено по метаданным EF Core — всегда совпадает с моделью" FontSize="11.5"
+                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <TreeView Grid.Row="1" ItemsSource="{Binding SchemaTables}" BorderThickness="0" Background="Transparent"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      ItemContainerStyle="{StaticResource SchemaTreeItem}">
+                                <TreeView.Resources>
+                                    <HierarchicalDataTemplate DataType="{x:Type vm:SchemaTableNode}" ItemsSource="{Binding Items}">
+                                        <TextBlock Text="{Binding Header}" FontSize="13.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource PrimaryBrush}" Margin="0,3"/>
+                                    </HierarchicalDataTemplate>
+                                    <HierarchicalDataTemplate DataType="{x:Type vm:SchemaItemNode}" ItemsSource="{Binding Children}">
+                                        <TextBlock Text="{Binding Text}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}"
+                                                   TextWrapping="Wrap" Margin="0,1"/>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.Resources>
+                            </TreeView>
+                        </Grid>
+                    </Border>
+
+                    <!-- Пояснение -->
+                    <Border Grid.Column="1" Style="{StaticResource CardBorder}" Padding="20" Margin="14,0,0,0">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="Как устроена схема данных" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,6,0,14"
+                                           Text="Три таблицы образуют иерархию «пакет → чек → исходный реквизит». Связи — один-ко-многим с каскадным удалением: удалили пакет — ушли его чеки и реквизиты."/>
+
+                                <!-- Цепочка связей -->
+                                <Border Background="#F8FAFC" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,16">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Border Background="{StaticResource PrimarySoftBrush}" CornerRadius="8" Padding="14,9">
+                                            <StackPanel>
+                                                <TextBlock Text="ImportPackages" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="пакеты импорта" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Margin="12,0">
+                                            <TextBlock Text="1 : ∞" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="──▶" FontSize="15" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                        <Border Background="{StaticResource PrimarySoftBrush}" CornerRadius="8" Padding="14,9">
+                                            <StackPanel>
+                                                <TextBlock Text="Receipts" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="чеки" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Margin="12,0">
+                                            <TextBlock Text="1 : ∞" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="──▶" FontSize="15" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                        <Border Background="{StaticResource PrimarySoftBrush}" CornerRadius="8" Padding="14,9">
+                                            <StackPanel>
+                                                <TextBlock Text="SourceRequisites" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="исходные реквизиты" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 1. Пакеты -->
+                                <Border Background="White" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="24" Height="24" CornerRadius="12" Background="{StaticResource PrimaryBrush}">
+                                                <TextBlock Text="1" Foreground="White" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="ImportPackages — пакеты импорта" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="34,6,0,0" LineHeight="19"
+                                                   Text="Одна строка — один загруженный файл. Хранит имя файла, формат (CSV/XML), размер, SHA-256, источник, период чеков, счётчики записей (всего / принято / отклонено), статус обработки и текст ошибок по строкам. Уникальный индекс по FileHash не позволяет импортировать один и тот же файл дважды."/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 2. Чеки -->
+                                <Border Background="White" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="24" Height="24" CornerRadius="12" Background="{StaticResource PrimaryBrush}">
+                                                <TextBlock Text="2" Foreground="White" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="Receipts — чеки" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="34,6,0,0" LineHeight="19"
+                                                   Text="Нормализованные фискальные документы. Ссылка ImportPackageId → ImportPackages.Id (ON DELETE CASCADE). Ключевые реквизиты вынесены в поля: ФД, ФПД, ФН, рег. № ККТ, ИНН, дата расчёта, тип операции, суммы (decimal 18,2), СНО, покупатель. Проверка фиксируется в ValidationStatus и ValidationMessage, трассировка — в SourceRowNumber и RowHash. Индексы: ImportPackageId, SettlementDate, (FiscalDriveNumber, FiscalDocumentNumber), TaxpayerInn, RowHash."/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 3. Реквизиты -->
+                                <Border Background="White" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="24" Height="24" CornerRadius="12" Background="{StaticResource PrimaryBrush}">
+                                                <TextBlock Text="3" Foreground="White" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="SourceRequisites — исходные реквизиты" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="34,6,0,0" LineHeight="19"
+                                                   Text="Поля чека «как в исходном файле»: порядковый номер, имя поля в источнике, исходное значение, тип (string / integer / decimal / date), имя файла и номер строки, признак ключевого реквизита и комментарий об отображении в поля чека. Ссылка ReceiptId → Receipts.Id (ON DELETE CASCADE). Индексы: ReceiptId, FieldName."/>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="2,4,0,0" LineHeight="18">
+                                    <Run Text="СУБД: SQLite (файл БД на диске). Доступ через EF Core 10. DDL-скрипт схемы: "/><Run Text="docs/schema.sql"/><Run Text=". Диаграмма и описание таблиц: "/><Run Text="README.md"/>.
+                                </TextBlock>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <!-- ===== Строка состояния ===== -->
+        <Border Grid.Row="3" Margin="0,10,0,0" Padding="4,4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding DbPath, StringFormat='БД: {0}'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center" MaxWidth="520" TextTrimming="CharacterEllipsis" ToolTip="{Binding DbPath}"/>
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding OpenDbFolderCommand}" Content="Открыть папку" Margin="6,0,0,0"/>
+                    <TextBlock Text="·" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="4,0"/>
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding ClearAllCommand}" Content="Очистить базу" Foreground="{StaticResource DangerBrush}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
